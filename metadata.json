@@ -1,0 +1,8 @@
+{
+  "uuid": "toggle-hub@local",
+  "name": "Toggle Hub",
+  "description": "Data-driven app window toggle with per-app profiles, configurable hotkeys, hide modes, a panel indicator and script hooks.",
+  "shell-version": ["50", "51"],
+  "settings-schema": "org.gnome.shell.extensions.toggle-hub",
+  "version": 1
+}

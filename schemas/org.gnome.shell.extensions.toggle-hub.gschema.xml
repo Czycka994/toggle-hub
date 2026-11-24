@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.toggle-hub"
+          path="/org/gnome/shell/extensions/toggle-hub/">
+
+    <key name="app-profiles" type="s">
+      <default>'[]'</default>
+      <summary>Application profiles (JSON array)</summary>
+      <description>
+        Every application is a plain data entry: id, label, match rules,
+        launch command, hide mode and behaviour switches.  No code changes are
+        needed to add a new application.
+      </description>
+    </key>
+
+    <key name="shortcut-slot-0" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 0</summary>
+    </key>
+    <key name="shortcut-slot-1" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 1</summary>
+    </key>
+    <key name="shortcut-slot-2" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 2</summary>
+    </key>
+    <key name="shortcut-slot-3" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 3</summary>
+    </key>
+    <key name="shortcut-slot-4" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 4</summary>
+    </key>
+    <key name="shortcut-slot-5" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 5</summary>
+    </key>
+    <key name="shortcut-slot-6" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 6</summary>
+    </key>
+    <key name="shortcut-slot-7" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 7</summary>
+    </key>
+    <key name="shortcut-slot-8" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 8</summary>
+    </key>
+    <key name="shortcut-slot-9" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 9</summary>
+    </key>
+    <key name="shortcut-slot-10" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 10</summary>
+    </key>
+    <key name="shortcut-slot-11" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 11</summary>
+    </key>
+    <key name="shortcut-slot-12" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 12</summary>
+    </key>
+    <key name="shortcut-slot-13" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 13</summary>
+    </key>
+    <key name="shortcut-slot-14" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 14</summary>
+    </key>
+    <key name="shortcut-slot-15" type="as">
+      <default>[]</default>
+      <summary>Shortcut slot 15</summary>
+    </key>
+
+    <key name="show-indicator" type="b">
+      <default>true</default>
+      <summary>Show a panel indicator</summary>
+    </key>
+
+    <key name="restore-on-disable" type="b">
+      <default>true</default>
+      <summary>Restore hidden windows when the extension is disabled</summary>
+    </key>
+
+    <key name="debug-dbus" type="b">
+      <default>false</default>
+      <summary>Export the control/debug D-Bus interface</summary>
+      <description>
+        Exports org.gnome.Shell.ToggleHub for external control and tests.
+        Keep this disabled in normal use.
+      </description>
+    </key>
+
+    <key name="hooks-enabled" type="b">
+      <default>true</default>
+      <summary>Enable script hooks</summary>
+      <description>
+        Allow per-application hook scripts in
+        $XDG_CONFIG_HOME/toggle-hub/hooks/&lt;id&gt;.sh.
+      </description>
+    </key>
+
+    <key name="hook-timeout-ms" type="i">
+      <default>3000</default>
+      <summary>Hook timeout in milliseconds</summary>
+    </key>
+
+  </schema>
+</schemalist>
