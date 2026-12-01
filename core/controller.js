@@ -1,6 +1,8 @@
 // Generic toggle controller: all application differences live in the profile
 // data and optional hook scripts.
 
+import GLib from 'gi://GLib';
+
 import {
     findWindows,
     selectWindow,
@@ -8,7 +10,13 @@ import {
     isOnActiveWorkspace,
     describeWindow,
 } from './windowFinder.js';
-import {hideWindow, showWindow, restoreAllHidden} from './hider.js';
+import {
+    hideWindow,
+    showWindow,
+    markHiddenFromAltTab,
+    restoreAllHidden,
+    restoreAllAltTabHidden,
+} from './hider.js';
 import {launchProfile} from './launcher.js';
 import {safe} from './safe.js';
 
@@ -16,10 +24,21 @@ export class ToggleController {
     constructor(profiles, hookRunner) {
         this._profiles = profiles;
         this._hooks = hookRunner;
+        this._pendingMarks = new Set();
+        this._destroyed = false;
     }
 
     setProfiles(profiles) {
         this._profiles = profiles;
+    }
+
+    destroy() {
+        this._destroyed = true;
+        for (const id of this._pendingMarks)
+            GLib.source_remove(id);
+        this._pendingMarks.clear();
+        this._profiles = [];
+        this._hooks = null;
     }
 
     state(profile) {
@@ -72,6 +91,7 @@ export class ToggleController {
             showWindow(target, {
                 bringToWorkspace: profile.bringToWorkspace !== false,
             });
+            markHiddenFromAltTab(target, profile.id);
             this._runHook(profile, 'after-show', {
                 windows: [describeWindow(target)],
             });
@@ -100,12 +120,17 @@ export class ToggleController {
         restoreAllHidden();
     }
 
+    restoreAltTab() {
+        restoreAllAltTabHidden();
+    }
+
     status() {
         return this._profiles.map(profile => this.state(profile));
     }
 
     _launchOrHook(profile) {
         if (this._hooks?.has(profile, 'show-fallback')) {
+            this._scheduleMarkAfterLaunch(profile);
             this._hooks.run(profile, 'show-fallback', {windows: []})
                 .then(result => {
                     if (result?.handled)
@@ -122,9 +147,41 @@ export class ToggleController {
         if (profile.launchIfMissing === false)
             return 'no-window';
 
+        this._scheduleMarkAfterLaunch(profile);
         return launchProfile(profile, {
             restart: profile.restartIfNoWindow === true,
         });
+    }
+
+    // A launched app may create its window asynchronously.  Wait briefly for
+    // it, then remove that window from Alt+Tab/Dash while keeping it visible.
+    _scheduleMarkAfterLaunch(profile) {
+        if (this._destroyed)
+            return;
+
+        const deadline = GLib.get_monotonic_time() + 5_000_000;
+        let sourceId = 0;
+        sourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+            if (this._destroyed || !this._profiles?.includes(profile)) {
+                this._pendingMarks.delete(sourceId);
+                return GLib.SOURCE_REMOVE;
+            }
+
+            const target = selectWindow(findWindows(profile));
+            if (target) {
+                markHiddenFromAltTab(target, profile.id);
+                this._pendingMarks.delete(sourceId);
+                return GLib.SOURCE_REMOVE;
+            }
+
+            if (GLib.get_monotonic_time() >= deadline) {
+                this._pendingMarks.delete(sourceId);
+                return GLib.SOURCE_REMOVE;
+            }
+
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._pendingMarks.add(sourceId);
     }
 
     _runHook(profile, event, context) {

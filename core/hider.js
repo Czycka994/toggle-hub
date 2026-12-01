@@ -12,14 +12,71 @@ import {isAlive} from './windowFinder.js';
 const records = new Map();
 const tracked = new WeakSet();
 
+// Windows that should be filtered out of the Alt+Tab window switcher.
+// We deliberately do not touch skip_taskbar / hide_from_window_list(): the
+// overview, Dash and taskbar must keep showing these windows normally.
+const altTabHideRecords = new Map();
+const altTabTracked = new WeakSet();
+
 function remember(window, record) {
     records.set(window, record);
     if (tracked.has(window))
         return;
     tracked.add(window);
     safe('track unmanaged', () => {
-        window.connect('unmanaged', () => records.delete(window));
+        window.connect('unmanaged', () => {
+            records.delete(window);
+            altTabHideRecords.delete(window);
+        });
     });
+}
+
+export function isHiddenFromAltTab(window) {
+    return Boolean(window && altTabHideRecords.has(window));
+}
+
+export function markHiddenFromAltTab(window, profileId = null) {
+    if (!window)
+        return false;
+
+    return safe('markHiddenFromAltTab', () => {
+        if (altTabHideRecords.has(window))
+            return true;
+
+        altTabHideRecords.set(window, profileId);
+        if (!altTabTracked.has(window)) {
+            altTabTracked.add(window);
+            safe('track alt-tab unmanaged', () => {
+                window.connect('unmanaged', () =>
+                    altTabHideRecords.delete(window));
+            });
+        }
+        return true;
+    }, false);
+}
+
+function restoreAltTabWindow(window) {
+    if (!window)
+        return;
+    altTabHideRecords.delete(window);
+}
+
+// Forget the Alt+Tab marker.  This no longer touches skip_taskbar.
+function clearAltTabHidden(window) {
+    altTabHideRecords.delete(window);
+}
+
+export function restoreAltTabHiddenForProfile(profileId) {
+    for (const [window, id] of [...altTabHideRecords]) {
+        if (id !== profileId)
+            continue;
+        restoreAltTabWindow(window);
+    }
+}
+
+export function restoreAllAltTabHidden() {
+    for (const window of [...altTabHideRecords.keys()])
+        restoreAltTabWindow(window);
 }
 
 export function hideWindow(window, mode = 'hide', profileId = null) {
@@ -27,6 +84,8 @@ export function hideWindow(window, mode = 'hide', profileId = null) {
         return false;
 
     return safe('hideWindow', () => {
+        clearAltTabHidden(window);
+
         if (mode === 'close') {
             window.delete(global.get_current_time());
             return true;
@@ -124,6 +183,7 @@ export function restoreAllHidden() {
         restoreRecord(window, record);
         records.delete(window);
     }
+    restoreAllAltTabHidden();
 }
 
 // A profile was removed or disabled: do not leave its windows trapped.
@@ -138,4 +198,5 @@ export function restoreHiddenForProfile(profileId) {
         restoreRecord(window, record);
         records.delete(window);
     }
+    restoreAltTabHiddenForProfile(profileId);
 }

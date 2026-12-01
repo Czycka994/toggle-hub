@@ -16,6 +16,7 @@ import {ToggleHubIndicator} from './core/indicator.js';
 import {HookRunner} from './core/hooks.js';
 import {ControlService} from './core/dbus.js';
 import {restoreHiddenForProfile} from './core/hider.js';
+import {enableAltTabFilter, disableAltTabFilter} from './core/altTab.js';
 
 const LOG_PREFIX = '[toggle-hub]';
 
@@ -46,6 +47,7 @@ export default class ToggleHubExtension extends Extension {
         this._profiles = buildProfiles(this._settings);
         this._hooks = new HookRunner(this._settings);
         this._controller = new ToggleController(this._profiles, this._hooks);
+        enableAltTabFilter();
 
         this._keybindings = new KeybindingManager(
             this._settings,
@@ -66,8 +68,15 @@ export default class ToggleHubExtension extends Extension {
     }
 
     _teardownRuntime({restore = false} = {}) {
+        disableAltTabFilter();
+
         if (restore && this._settings?.get_boolean('restore-on-disable'))
             this._controller?.restoreAll();
+
+        // Alt+Tab visibility is not a "hidden window" state; always undo it
+        // when the extension is disabled, even with restore-on-disable off.
+        if (restore)
+            this._controller?.restoreAltTab();
 
         this._controlService?.destroy();
         this._controlService = null;
@@ -81,6 +90,7 @@ export default class ToggleHubExtension extends Extension {
         this._hooks?.destroy();
         this._hooks = null;
 
+        this._controller?.destroy();
         this._controller = null;
         this._profiles = [];
     }

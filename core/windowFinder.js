@@ -85,6 +85,22 @@ export function matchesProfile(window, profile, tracker = null, apps = null) {
         const gtkAppId = window.get_gtk_application_id?.() ?? '';
         const sandboxedAppId = window.get_sandboxed_app_id?.() ?? '';
 
+        // Once hide_from_window_list() marks a window as skip-taskbar, the
+        // Shell tracker may stop returning an app for it.  Match the desktop
+        // ID stem (foo.desktop -> foo) against the window's app-id fields as
+        // a fallback.
+        const appIdStems = new Set((profile.appIds ?? [])
+            .map(id => String(id).toLowerCase().trim()
+                .replace(/\.desktop$/, ''))
+            .filter(Boolean));
+        if (appIdStems.size > 0) {
+            const windowIds = [wmClass, wmClassInstance, gtkAppId, sandboxedAppId]
+                .map(value => String(value).toLowerCase().trim())
+                .filter(Boolean);
+            if (windowIds.some(value => appIdStems.has(value)))
+                return true;
+        }
+
         if ((match.wmClasses ?? []).some(v => valueMatches(wmClass, v, idMode)))
             return true;
         if ((match.wmClassInstances ?? []).some(v => valueMatches(wmClassInstance, v, idMode)))
