@@ -28,7 +28,14 @@ export function isAlive(window) {
     return safe('isAlive', () => {
         if (typeof window.get_display !== 'function')
             return true;
-        return window.get_display() !== null;
+        if (window.get_display() === null)
+            return false;
+        // An unmanaged window may still expose a MetaWindow for a short time;
+        // never ask Mutter to touch its disposed compositor actor.
+        if (typeof window.get_compositor_private === 'function' &&
+            !window.get_compositor_private())
+            return false;
+        return true;
     }, false);
 }
 

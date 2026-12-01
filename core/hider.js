@@ -118,11 +118,20 @@ export function hideWindow(window, mode = 'hide', profileId = null) {
     }, false);
 }
 
-export function showWindow(window, {bringToWorkspace = true} = {}) {
+export function showWindow(window, options = {}) {
     if (!isAlive(window))
         return false;
 
+    // Calling show_in_window_list() while the overview is opening/closing can
+    // make Shell build window previews against a half-destroyed layout and
+    // crash the whole Shell.  Close/avoid the overview first and retry.
+    if (overviewIsBusy()) {
+        deferShow(window, options);
+        return 'deferred';
+    }
+
     return safe('showWindow', () => {
+        const {bringToWorkspace = true} = options;
         const record = records.get(window);
         const skipTaskbar = window.is_skip_taskbar();
 
@@ -158,18 +167,68 @@ export function showWindow(window, {bringToWorkspace = true} = {}) {
     }, false);
 }
 
+function overviewIsBusy() {
+    return Boolean(Main.overview &&
+        (Main.overview.visible ||
+         Main.overview.animationInProgress ||
+         Main.overview.closing));
+}
+
+function deferShow(window, options, attempt = 0) {
+    if (!isAlive(window))
+        return;
+
+    if (attempt === 0)
+        safe('hide overview before show', () => Main.overview?.hide());
+
+    if (attempt >= 25)
+        return;
+
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+        if (!isAlive(window))
+            return GLib.SOURCE_REMOVE;
+        if (overviewIsBusy()) {
+            deferShow(window, options, attempt + 1);
+            return GLib.SOURCE_REMOVE;
+        }
+        showWindow(window, options);
+        return GLib.SOURCE_REMOVE;
+    });
+}
+
 export function isHiddenByExtension(window) {
     const record = records.get(window);
     return Boolean(record?.hiddenFromList);
 }
 
 function restoreRecord(window, record) {
+    if (overviewIsBusy()) {
+        deferRestore(window, record);
+        return;
+    }
+
     safe('restore hidden window', () => {
         if (record.hiddenFromList &&
             typeof window.show_in_window_list === 'function')
             window.show_in_window_list();
         if (window.minimized && !record.wasMinimized)
             window.unminimize();
+    });
+}
+
+function deferRestore(window, record, attempt = 0) {
+    if (!isAlive(window) || attempt >= 25)
+        return;
+
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+        if (!isAlive(window))
+            return GLib.SOURCE_REMOVE;
+        if (overviewIsBusy()) {
+            deferRestore(window, record, attempt + 1);
+            return GLib.SOURCE_REMOVE;
+        }
+        restoreRecord(window, record);
+        return GLib.SOURCE_REMOVE;
     });
 }
 
